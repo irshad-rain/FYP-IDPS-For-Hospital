@@ -1,3 +1,5 @@
 app/session.key
 **/__pycache__/
 *.pyc
+data/
+lab/orthanc.json

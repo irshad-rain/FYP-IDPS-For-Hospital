@@ -1,0 +1,83 @@
+IDPS LAB ARCHITECTURE AND DEVELOPMENT PLAN | 4 December 2026
+
+Deployment
+One Ubuntu VirtualBox VM, approximately 3.4 GB usable RAM. Linux network namespaces
+provide five distinct network stacks plus a router. These are network-isolated lab
+zones, not five separately hardened operating systems; they share the VM filesystem.
+The existing management/SSH connection remains on the VM's original interface.
+
+Zone    Subnet          Current endpoints
+Z1      10.10.10.0/24   .10 clinical test client (normal HL7 and DICOM C-STORE)
+Z2      10.10.20.0/24   .10 HMS:8080, HL7/MLLP:2575, TCP/445 precursor stub
+                       .20 Orthanc HTTP:8042 and DICOM:4242 (AE title FYP_PACS)
+                       .30 Mosquitto MQTT:1883
+Z3      10.10.30.0/24   .10 simulated patient monitor; .99 reserved rogue-IP test
+Z4      10.10.40.0/24   .10 constrained traffic generator / general IT client
+Z5      10.10.50.0/24   .10 security management test client
+Router  .1 per zone    fyp-router namespace; one veth pair per zone
+Host management        10.255.250.1/30 -> router 10.255.250.2
+
+Isolation and visibility
+The lab router has no default route, no external interface and no NAT. Its forward
+policy drops traffic except established replies, host-management-to-lab traffic and
+lab-to-lab traffic. A route lookup for documentation-only external address
+203.0.113.1 is expected to fail without transmitting any packet.
+Inter-zone forwarding is deliberately in observation mode: lab-to-lab traffic is
+allowed so policy-violation scenarios can be demonstrated. The IDPS marks defined
+forbidden communications. A least-privilege inter-zone allowlist is a future step.
+
+Suricata and Zeek passively observe r-z2, the central clinical-zone link. Traffic
+between Z1/Z3/Z4/Z5 and Z2 crosses this link. This does not guarantee visibility of
+same-zone traffic or flows that never traverse Z2. Mirror points/additional sensors
+must be added before claiming full coverage of every possible zone pair.
+
+Data flow
+Clinical apps and constrained lab generators -> routed clinical traffic ->
+Suricata EVE JSON + Zeek connection/HTTP/MQTT JSON logs -> Python collector ->
+PostgreSQL sensor_events/incidents -> clinical inventory and risk enrichment ->
+Flask dashboard -> analyst decisions and audit history.
+
+The collector persists file offsets and hashes, including raw evidence. The
+dashboard exposes evidence, factors, source/target, scenario, status and origin.
+HMS patients, appointments and encounters are separate PostgreSQL tables.
+Orthanc stores generated synthetic images. The HL7 endpoint returns MLLP ACKs.
+Mosquitto handles synthetic telemetry only, within the isolated namespace.
+
+HMS scope
+This is a purpose-built minimum hospital-workflow test application, not a complete
+commercial HMS. It has clinician login, patient registration, appointments,
+encounter notes, minimal FHIR metadata/Patient endpoints and a synthetic export.
+The FHIR endpoints are a testing subset, not FHIR conformance certification.
+Synthetic records and images are locally generated. Synthea integration is pending.
+
+Supervisor milestone mapping
+1. Detection rules first draft: executable S1-S7 candidates, mapping, caveats and
+   observed smoke results provided in DETECTION-RULES-DRAFT.txt.
+2. Start dashboard development: editable inventory, live sensor ingestion,
+   searchable incidents, evidence, scoring, decisions, audit trail and lab controls.
+3. Set up HMS for initial testing: running synthetic hospital workflows, HL7 ACK,
+   DICOM store, MQTT broker and constrained traffic generation.
+
+Research distinction
+Zeek supplies protocol/connection evidence; Suricata supplies rule matches. The
+Python layer performs context enrichment and explicitly implemented corroboration.
+Neither a signature hit nor a high score proves a clinical compromise. Rules and
+weights are initial hypotheses to evaluate and tune with controlled ground truth.
+
+Draft schedule (assuming project start 22 November 2026; confirm with supervisor)
+22 Nov-21 Dec: literature/requirements draft, inventory, ethics review, initial lab.
+22 Dec-21 Jan: complete coverage matrix, robust ingestion, S1-S2 tests/baselines.
+22 Jan-21 Feb: protocol parsers and genuine SMB/new-peer S3-S5 detection, dashboard.
+22 Feb-21 Mar: S6-S7 baselines, safe response controller, weight sensitivity, freeze.
+22 Mar-21 Apr: 30-repeat evaluation, long benign runs, dataset subset, results draft.
+22 Apr-21 May: report, revisions, demonstration, source packaging and contingency.
+
+Next implementation priorities
+- Dynamic inventory-based unknown-device detection and learned IoMT baselines.
+- Actual SMB protocol/novel-peer scenarios and DICOM/HL7 transfer semantics.
+- Stream-aware HL7 detection and approved-backup exceptions.
+- ET Open integration, log rotation, stronger collector transaction/recovery tests.
+- Authenticated analyst roles and independent approval, safe source blocking with
+  expiry/rollback in the lab, never automatically blocking life-critical sources.
+- Multi-zone visibility verification for every required flow, evaluation framework.
+- Supervisor/college ethics approval is a human process and is not claimed complete.

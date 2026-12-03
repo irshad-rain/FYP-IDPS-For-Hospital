@@ -13,7 +13,7 @@ def db(): return psycopg2.connect(dbname='fyp_idps',user='vboxuser',host='/var/r
 def query(sql,args=(),one=False):
  with db() as c:
   with c.cursor(cursor_factory=RealDictCursor) as cur:
-   cur.execute(sql,args)
+   cur.execute(sql,args) if args else cur.execute(sql)
    return (cur.fetchone() if one else cur.fetchall()) if cur.description else []
 query('CREATE TABLE IF NOT EXISTS assets (id text PRIMARY KEY, data jsonb NOT NULL)')
 query('CREATE TABLE IF NOT EXISTS incidents (id bigserial PRIMARY KEY, created timestamptz DEFAULT now(), data jsonb NOT NULL, status text DEFAULT \'new\')')
@@ -32,7 +32,7 @@ def index(): return send_file(Path(__file__).parent/'dashboard.html')
 @app.get('/api/state')
 def state():
  session.setdefault('csrf',secrets.token_hex(24))
- return jsonify(csrf=session['csrf'],assets=[r['data'] for r in query('SELECT data FROM assets ORDER BY id')],incidents=query('SELECT * FROM incidents ORDER BY id DESC LIMIT 500'),audit=query('SELECT * FROM audit ORDER BY id DESC LIMIT 100'),health={'database':'connected','sensor':'manual EVE import available; live collector not connected','enforcement':'disabled; approvals recorded only'})
+ return jsonify(csrf=session['csrf'],assets=[r['data'] for r in query('SELECT data FROM assets ORDER BY id')],incidents=query('SELECT * FROM incidents ORDER BY id DESC LIMIT 500'),audit=query('SELECT * FROM audit ORDER BY id DESC LIMIT 100'),health=lab_health())
 @app.post('/api/assets')
 def asset():
  a=request.get_json(); required=['id','name','ip','zone','tier']
@@ -50,6 +50,9 @@ def ingest(e,kind):
  t={1:1,2:.7,3:.5,4:.3}[severity]; risk=round(100*(.3*t+.2*.5+.25*(a['criticality'] if a else 0)+.1*int(a.get('phi',False) if a else False))+1e-8)
  d={'title':str(alert.get('signature','Imported event'))[:300],'source':str(e.get('src_ip','unknown')),'destination':str(e.get('dest_ip','unknown')),'asset':a['id'] if a else None,'tier':a['tier'] if a else 'Unknown','risk':risk,'origin':kind,'evidence':e,'factors':{'T':t,'C':.5,'A':a['criticality'] if a else 0,'Z':0,'D':int(a.get('phi',False)) if a else 0},'limits':'Single sensor; zone policy not evaluated. Unknown assets need registration.'}
  return query('INSERT INTO incidents(data) VALUES (%s) RETURNING id',(Json(d),),True)['id']
+from lab_engine import ingest
+from lab_routes import health as lab_health, register
+register(app,query,audit)
 @app.post('/api/import')
 def import_events():
  body=request.get_json(); text=body.get('text',''); parsed=[json.loads(x) for x in text.splitlines() if x.strip()]
@@ -69,7 +72,7 @@ def action(i):
  if not note: raise ValueError('A reason is required for the audit trail')
  row=query('SELECT * FROM incidents WHERE id=%s',(i,),True)
  if not row: raise ValueError('Incident not found')
- if act in ['approval-requested','approved-simulation'] and row['data']['tier'] in ['A','Unknown']: raise ValueError('Tier A and unknown assets cannot enter the blocking workflow')
+ if act in ['approval-requested','approved-simulation'] and (row['data']['tier'] in ['A','Unknown'] or row['data'].get('source_tier')=='A'): raise ValueError('Tier A and unknown assets cannot enter the blocking workflow')
  if act=='approved-simulation' and row['status']!='approval-requested': raise ValueError('Request approval first')
  with db() as c:
   with c.cursor() as cur:
