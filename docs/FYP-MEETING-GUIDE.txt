@@ -7,7 +7,9 @@ development milestone, not the entire six-month proposal or formal evaluation.
 
 OPEN THE APPLICATIONS - access instructions updated 18 December 2026
 Development HMS and Orthanc login: username admin, password admin.
-The dashboard has no separate login form.
+Dashboard: sign in as admin / admin, then use Users to create role-based accounts.
+Analysts review/request; Approvers review requests from a different account; Viewers
+have read-only access. Administrators manage users, assets and lab controls.
 
 FROM A WINDOWS BROWSER
 Dashboard: http://127.0.0.1:5000/
@@ -32,7 +34,7 @@ VM services are enabled at boot. Runtime state and saved smoke reports must be
 verified separately from the presence of source code in this repository.
 
 SUGGESTED 8-MINUTE DEMONSTRATION
-1. Dashboard -> Lab. Show the running services and live collector freshness.
+1. Sign in to the dashboard, then open Lab. Show the running services and live collector freshness.
 2. Open HMS. Sign in using Show lab login. Register a SYNTHETIC patient, book an
    appointment, and save a synthetic encounter note. Refresh to show saved records.
 3. In Lab, run Approved HL7 sender and DICOM synthetic image upload. Show the HL7

@@ -77,7 +77,15 @@ Next implementation priorities
 - Actual SMB protocol/novel-peer scenarios and DICOM/HL7 transfer semantics.
 - Stream-aware HL7 detection and approved-backup exceptions.
 - ET Open integration, log rotation, stronger collector transaction/recovery tests.
-- Authenticated analyst roles and independent approval, safe source blocking with
-  expiry/rollback in the lab, never automatically blocking life-critical sources.
+- Safe source blocking with expiry/rollback in the lab, never automatically
+  blocking life-critical sources.
 - Multi-zone visibility verification for every required flow, evaluation framework.
 - Supervisor/college ethics approval is a human process and is not claimed complete.
+
+Authentication/authorization update - 18 December 2026
+The operational dashboard now requires sign-in and enforces Admin, Analyst,
+Approver and Viewer permissions in its API. Named-account audit attribution,
+independent approval, hashed passwords, revocable/expiring sessions, login
+throttling, CSRF checks and account management are implemented. See
+AUTHENTICATION-AND-AUTHORIZATION.md for scope and verification. Response approval
+remains a simulation; the firewall enforcement controller is not implemented.

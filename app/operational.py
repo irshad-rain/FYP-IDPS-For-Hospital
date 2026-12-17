@@ -1,15 +1,24 @@
-import json, math, ipaddress, secrets, re
+import json, math, ipaddress, secrets, re, os, sys
 from pathlib import Path
 import psycopg2
 from psycopg2.extras import RealDictCursor, Json
-from flask import Flask, request, jsonify, send_file, session
+from flask import Flask, request, jsonify, send_file, session, g, has_request_context
+from werkzeug.exceptions import HTTPException
+from auth import install_auth, allowed, permissions, public_user
 from app import ASSETS
+if __name__ == '__main__': sys.modules.setdefault('operational', sys.modules[__name__])
 app=Flask(__name__)
-p=Path(__file__).parent/'session.key'
+p=Path(os.environ.get('FYP_SESSION_KEY_FILE', str(Path(__file__).parent/'session.key')))
 if not p.exists(): p.write_text(secrets.token_hex(32)); p.chmod(0o600)
 app.secret_key=p.read_text()
-app.config.update(SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE='Strict',MAX_CONTENT_LENGTH=2000000)
-def db(): return psycopg2.connect(dbname='fyp_idps',user='vboxuser',host='/var/run/postgresql')
+app.config.update(SESSION_COOKIE_NAME='idps_session',SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE='Strict',SESSION_COOKIE_SECURE=os.environ.get('FYP_COOKIE_SECURE')=='1',MAX_CONTENT_LENGTH=2000000)
+def db():
+ options={'dbname':os.environ.get('FYP_DB_NAME','fyp_idps'),'user':os.environ.get('FYP_DB_USER','vboxuser'),'host':os.environ.get('FYP_DB_HOST','/var/run/postgresql')}
+ schema=os.environ.get('FYP_DB_SCHEMA')
+ if schema:
+  if not re.fullmatch(r'[a-z][a-z0-9_]{0,62}',schema): raise RuntimeError('Invalid database schema')
+  options['options']='-c search_path='+schema
+ return psycopg2.connect(**options)
 def query(sql,args=(),one=False):
  with db() as c:
   with c.cursor(cursor_factory=RealDictCursor) as cur:
@@ -19,20 +28,25 @@ query('CREATE TABLE IF NOT EXISTS assets (id text PRIMARY KEY, data jsonb NOT NU
 query('CREATE TABLE IF NOT EXISTS incidents (id bigserial PRIMARY KEY, created timestamptz DEFAULT now(), data jsonb NOT NULL, status text DEFAULT \'new\')')
 query('CREATE TABLE IF NOT EXISTS audit (id bigserial PRIMARY KEY, created timestamptz DEFAULT now(), action text NOT NULL, detail jsonb NOT NULL)')
 for a in ASSETS: query('INSERT INTO assets VALUES (%s,%s) ON CONFLICT DO NOTHING',(a['id'],Json(a)))
-def audit(action,detail): query('INSERT INTO audit(action,detail) VALUES (%s,%s)',(action,Json(detail)))
-@app.before_request
-def protect():
- if request.method!='GET' and (not session.get('csrf') or request.headers.get('X-CSRF-Token')!=session.get('csrf')): return jsonify(error='Refresh the dashboard to authenticate this action'),403
+def audit(action,detail):
+ detail=dict(detail)
+ user=getattr(g,'user',None) if has_request_context() else None
+ if user: detail.update(actor=user['username'],actor_id=user['id'],actor_role=user['role'])
+ else: detail.setdefault('actor','system')
+ query('INSERT INTO audit(action,detail) VALUES (%s,%s)',(action,Json(detail)))
+install_auth(app,db,query,audit)
 @app.errorhandler(Exception)
 def error(e):
+ if isinstance(e,HTTPException): return jsonify(error=e.description),e.code
+ if isinstance(e,ValueError): return jsonify(error=str(e)),400
  app.logger.exception('Request failed')
- return jsonify(error=str(e) if isinstance(e,ValueError) else 'Request failed; check server log'),400 if isinstance(e,ValueError) else 500
+ return jsonify(error='Request failed; check server log'),500
 @app.get('/')
 def index(): return send_file(Path(__file__).parent/'dashboard.html')
 @app.get('/api/state')
 def state():
  session.setdefault('csrf',secrets.token_hex(24))
- return jsonify(csrf=session['csrf'],assets=[r['data'] for r in query('SELECT data FROM assets ORDER BY id')],incidents=query('SELECT * FROM incidents ORDER BY id DESC LIMIT 500'),audit=query('SELECT * FROM audit ORDER BY id DESC LIMIT 100'),health=lab_health())
+ return jsonify(csrf=session['csrf'],assets=[r['data'] for r in query('SELECT data FROM assets ORDER BY id')],incidents=query('SELECT * FROM incidents ORDER BY id DESC LIMIT 500'),audit=query('SELECT * FROM audit ORDER BY id DESC LIMIT 100') if allowed('audit.read') else [],health=lab_health(),user=public_user(g.user),permissions=sorted(permissions()))
 @app.post('/api/assets')
 def asset():
  a=request.get_json(); required=['id','name','ip','zone','tier']
@@ -68,14 +82,31 @@ def demo():
 @app.post('/api/incidents/<int:i>/action')
 def action(i):
  b=request.get_json(); act=b.get('action'); note=str(b.get('note','')).strip()[:2000]
- if act not in ['acknowledged','resolved','false-positive','approval-requested','approved-simulation','rejected']: raise ValueError('Invalid action')
+ kinds={'acknowledged':'incident.review','resolved':'incident.review','false-positive':'incident.review','approval-requested':'incident.request','approved-simulation':'incident.approve','rejected':'incident.approve'}
+ if not isinstance(act,str) or act not in kinds: raise ValueError('Invalid action')
+ if not allowed(kinds[act]):
+  audit('access denied',{'reason':'incident permission','incident':i,'requested_action':act})
+  return jsonify(error='Your role does not permit this incident action'),403
  if not note: raise ValueError('A reason is required for the audit trail')
- row=query('SELECT * FROM incidents WHERE id=%s',(i,),True)
- if not row: raise ValueError('Incident not found')
- if act in ['approval-requested','approved-simulation'] and (row['data']['tier'] in ['A','Unknown'] or row['data'].get('source_tier')=='A'): raise ValueError('Tier A and unknown assets cannot enter the blocking workflow')
- if act=='approved-simulation' and row['status']!='approval-requested': raise ValueError('Request approval first')
- with db() as c:
-  with c.cursor() as cur:
-   cur.execute('UPDATE incidents SET status=%s WHERE id=%s',(act,i));cur.execute('INSERT INTO audit(action,detail) VALUES (%s,%s)',(act,Json({'incident':i,'reason':note,'actor':'local SSH operator','enforcement':'none'})))
+ with db() as connection:
+  with connection.cursor(cursor_factory=RealDictCursor) as cur:
+   cur.execute('SELECT * FROM incidents WHERE id=%s FOR UPDATE',(i,)); row=cur.fetchone()
+   if not row: return jsonify(error='Incident not found'),404
+   if act in ['approval-requested','approved-simulation'] and (row['data']['tier'] in ['A','Unknown'] or row['data'].get('source_tier')=='A'):
+    raise ValueError('Tier A and unknown assets cannot enter the blocking workflow')
+   if act=='approval-requested' and row['status']=='approval-requested':
+    return jsonify(error='An approval request is already pending'),409
+   if act in ['approved-simulation','rejected']:
+    if row['status']!='approval-requested' or row['approval_requested_by'] is None:
+     return jsonify(error='A recorded approval request from another user is required'),409
+    if row['approval_requested_by']==g.user['id']:
+     return jsonify(error='A different user must review this approval request'),403
+   requester=g.user['id'] if act=='approval-requested' else row['approval_requested_by']
+   requested_at=row['approval_requested_at']
+   if act in ['acknowledged','resolved','false-positive']: requester=None; requested_at=None
+   cur.execute('UPDATE incidents SET status=%s,approval_requested_by=%s,approval_requested_at=CASE WHEN %s THEN now() ELSE %s END WHERE id=%s',
+               (act,requester,act=='approval-requested',requested_at,i))
+   detail={'incident':i,'reason':note,'actor':g.user['username'],'actor_id':g.user['id'],'actor_role':g.user['role'],'requested_by':requester,'enforcement':'none'}
+   cur.execute('INSERT INTO audit(action,detail) VALUES (%s,%s)',(act,Json(detail)))
  return jsonify(ok=True)
 if __name__=='__main__': app.run(host='127.0.0.1',port=5000)

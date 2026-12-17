@@ -6,12 +6,14 @@ The source comes from the Ubuntu VM at `/home/vboxuser/fyp-idps`. Read `docs/FYP
 
 ## Development login
 
-For the isolated synthetic development lab, both **HMS and Orthanc** use:
+For the isolated synthetic development lab, the initial **dashboard administrator**, HMS and Orthanc use:
 
 - Username: `admin`
 - Password: `admin`
 
-The dashboard has no separate login form; access from Windows uses the SSH tunnel. Its **Lab → Show lab login** button reads the current shared lab credentials.
+The dashboard now requires sign-in at `/login`. Administrators can use **Users** to create Admin, Analyst, Approver and Viewer accounts. Permissions are enforced by the API; approval requires a different account from the requester. The admin-only **Lab → Show lab login** button reads the HMS/Orthanc credentials.
+
+See [Authentication and authorization](docs/AUTHENTICATION-AND-AUTHORIZATION.md) for the permission matrix, session behavior and test command. Dashboard accounts are separate from the HMS/Orthanc accounts.
 
 On first start, `lab/hms.py` creates `data/hms-credentials.json` with these development defaults and a random session secret. An existing credentials file is preserved. `lab/install.py` uses that file to configure Orthanc. Live credential files, generated Orthanc configuration, session keys, backups and lab data are excluded from Git.
 
@@ -70,7 +72,7 @@ Open Firefox inside the VM and use the addresses in the Ubuntu column above. No 
 - `lab/local.rules`: active draft Suricata candidates.
 - `lab/network.sh` and `lab/install.py`: namespace and service deployment for this VM.
 
-`app/app.py` retains the seed inventory and historical scaffold. The earlier `config/suricata/local.rules` is archival and must not be deployed.
+`app/app.py` retains the seed inventory and delegates its command-line entry point to the authenticated dashboard. The earlier `config/suricata/local.rules` is archival and must not be deployed.
 
 Services are managed by systemd: `fyp-network`, `fyp-dashboard`, `fyp-hms`, `fyp-clinical`, `fyp-suricata`, `fyp-zeek`, `fyp-collector`, `fyp-mqtt`, `fyp-pacs` and constrained `fyp-runner-z*` services.
 
@@ -78,7 +80,7 @@ Services are managed by systemd: `fyp-network`, `fyp-dashboard`, `fyp-hms`, `fyp
 
 Five Linux network namespaces plus a router represent the hospital zones inside one VM; they share its kernel and filesystem. Sensors observe the central clinical link. Inter-zone traffic is in observation mode and the lab router has no external route. All demonstrations use fixed lab targets and synthetic data.
 
-S1/S2/S4 have separately implemented Zeek corroboration, which is not statistical independence or proof of malicious activity. S3 is a port-level precursor, S4 a volume-policy candidate, S5 a reserved unknown-address case and S7 a fixed-rate threshold. Stream-aware clinical-protocol detection, broader visibility, stronger application security and formal evaluation remain work in progress.
+S1/S2/S4 have separately implemented Zeek corroboration, which is not statistical independence or proof of malicious activity. S3 is a port-level precursor, S4 a volume-policy candidate, S5 a reserved unknown-address case and S7 a fixed-rate threshold. Stream-aware clinical-protocol detection, broader visibility, further application hardening and formal evaluation remain work in progress.
 
 Recorded response approvals are simulations and do not execute firewall changes. Saved smoke reports under `data/reports/` are local evidence, not formal precision/recall measurements or proof of clinical safety.
 
