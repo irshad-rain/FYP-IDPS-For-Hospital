@@ -1,0 +1,8 @@
+﻿# Suricata local rules draft v0.1
+# These are candidate lab rules only. They require validation against the installed
+# Suricata version and controlled PCAPs before use. They do not block traffic.
+# Add this file to a local rule path only after review; default action is alert.
+alert tcp $HOME_NET any -> $HOME_NET 445 (msg:"FYP candidate SMB lateral movement between lab hosts"; flow:to_server,established; sid:9900001; rev:1;)
+alert tcp $HOME_NET any -> $HOME_NET [2575,2761] (msg:"FYP candidate HL7 MLLP connection observed"; flow:to_server; sid:9900002; rev:1;)
+alert tcp $HOME_NET any -> $HOME_NET 104 (msg:"FYP candidate DICOM port connection observed"; flow:to_server; sid:9900003; rev:1;)
+alert tcp $HOME_NET any -> $EXTERNAL_NET any (msg:"FYP candidate lab host outbound connection for review"; flow:to_server,established; sid:9900004; rev:1;)

@@ -1,0 +1,88 @@
+FYP SUPERVISOR MEETING GUIDE | 4 December 2026
+
+WHAT IS READY
+A working initial hospital lab, a first detection-rule draft mapped to S1-S7, and
+an interactive dashboard receiving real sensor alerts. This meets the requested
+development milestone, not the entire six-month proposal or formal evaluation.
+
+OPEN THE APPLICATIONS - access instructions updated 18 December 2026
+Development HMS and Orthanc login: username admin, password admin.
+The dashboard has no separate login form.
+
+FROM A WINDOWS BROWSER
+Dashboard: http://127.0.0.1:5000/
+Hospital Management System: http://127.0.0.1:8081/login
+Orthanc PACS: http://127.0.0.1:8043/
+Start Ubuntu and keep one Windows PowerShell terminal open per command:
+  ssh -N -L 5000:127.0.0.1:5000 fyp-vm
+  ssh -N -L 8081:10.10.20.10:8080 fyp-vm
+  ssh -N -L 8043:10.10.20.20:8042 fyp-vm
+A blank terminal is normal. Do not start duplicates if the pages already work.
+
+FROM FIREFOX INSIDE UBUNTU
+Dashboard: http://127.0.0.1:5000/
+Hospital Management System: http://10.10.20.10:8080/login
+Orthanc PACS: http://10.10.20.20:8042/
+No SSH tunnels are needed inside the VM.
+
+In the dashboard's Lab page, select where the browser is running. Refresh an
+older tab with Ctrl+Shift+R to load updated service links. Show lab login displays
+the current credentials. A normal Ubuntu shell from Windows is: ssh fyp-vm
+VM services are enabled at boot. Runtime state and saved smoke reports must be
+verified separately from the presence of source code in this repository.
+
+SUGGESTED 8-MINUTE DEMONSTRATION
+1. Dashboard -> Lab. Show the running services and live collector freshness.
+2. Open HMS. Sign in using Show lab login. Register a SYNTHETIC patient, book an
+   appointment, and save a synthetic encounter note. Refresh to show saved records.
+3. In Lab, run Approved HL7 sender and DICOM synthetic image upload. Show the HL7
+   AA acknowledgement and the synthetic phantom image record in Orthanc.
+4. Run S2 Repeated failed logins. Wait about 15-45 seconds, then open Incidents.
+   Search for "S2" or "suricata-live". Click the newest incident to show evidence,
+   timestamp, clinical context and risk factors. Zeek corroboration can arrive later.
+5. Acknowledge the incident with a reason. Open Audit to show the saved decision.
+6. Run S7 MQTT rate burst. Explain that the source is Tier A and cannot enter the
+   blocking approval workflow. Current approvals are recorded simulations only.
+7. Show the first-draft rule document and explain known limits honestly.
+
+IMPORTANT DEMO TIMING
+Rules use 5-, 10- or 30-second windows and suppress repeated alerts within a window.
+Allow at least 35 seconds before repeating the same scenario. A click immediately
+after another run may generate traffic without a second alert because of suppression.
+The dashboard polls saved incidents every five seconds. Use Refresh if necessary.
+Historical synthetic-demo rows are explicitly labeled; new demonstrations use
+real lab traffic and the origin suricata-live.
+
+WHERE THE WORK IS SAVED IN UBUNTU
+  /home/vboxuser/fyp-idps/app/       Dashboard, API and risk enrichment
+  /home/vboxuser/fyp-idps/lab/       HMS, traffic generators, collector and rules
+  /home/vboxuser/fyp-idps/docs/      Draft rules, architecture and meeting notes
+  /home/vboxuser/fyp-idps/data/      Local logs, synthetic data and credentials
+  /home/vboxuser/fyp-idps/data/reports/  Verification reports
+Data, credentials and session keys are excluded from Git and the source archive.
+
+USEFUL STATUS COMMANDS
+  systemctl is-active fyp-network fyp-hms fyp-suricata fyp-zeek fyp-collector fyp-dashboard
+  journalctl -u fyp-dashboard -u fyp-collector -n 30 --no-pager
+  ip netns list
+  docker ps --filter name=fyp-zeek
+The fyp-vm alias uses HostName 127.0.0.1 and Port 2222 through VirtualBox NAT.
+Switching Wi-Fi does not require changing that HostName. Keep the existing SSH
+user, identity file and trusted host-key settings.
+
+WHAT THE EVIDENCE SHOWS
+- Synthetic patient registration, appointment booking, encounter saving and FHIR
+  patient retrieval succeeded; a generated DICOM image was stored in Orthanc.
+- All seven first-draft candidates produced real Suricata alerts in one smoke cycle.
+- S1, S2 and S4 have independent Zeek corroboration in that cycle.
+- Short normal HL7/MQTT/DICOM controls produced no additional alerts.
+- Tier A source approval was rejected; acknowledgements were saved to PostgreSQL.
+- The lab router has no external route. Persistence and duplicate avoidance were
+  checked by restarting the HMS and collector services.
+
+DO NOT CLAIM YET
+Completed seven-scenario research detectors, production readiness, full FHIR/HMS
+functionality, all-zone-pair monitoring, automatic firewall response, zero false
+positives, formal precision/recall/F1 results, completed ethics approval, or the
+entire proposal. S3/S4/S5/S7 are deliberately limited first-draft candidates; see
+DETECTION-RULES-DRAFT.txt for the exact limitations and next improvements.

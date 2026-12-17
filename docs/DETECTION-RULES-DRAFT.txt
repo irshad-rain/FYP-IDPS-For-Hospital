@@ -1,0 +1,86 @@
+IDPS FOR HOSPITAL MANAGEMENT SYSTEM
+Detection rules first draft v0.2 | 4 December 2026
+
+Scope
+These are seven executable, detection-only lab candidates corresponding to the
+proposal's S1-S7. They passed Suricata 8.0.3's configuration validation and controlled
+traffic smoke checks. They are a first draft, not completed implementations of all
+seven research scenarios. An alert means a configured condition matched, not proof
+of compromise. Current deployment loads these local rules, not ET Open.
+
+S1 | SID 9900101 | Service discovery | ATT&CK T1046
+Suricata: 12 SYN packets from one lab source to the clinical subnet in 10 seconds.
+Zeek corroboration: at least 12 distinct destination ports on the same target in
+the matching 10-second window. Confidence rises from 0.5 to 1.0 only when this
+independent condition is met. Generator makes 20 TCP connects to closed lab ports.
+Limit: Suricata alone counts SYNs, not unique ports. Retries can match the draft.
+
+S2 | SID 9900102 | Repeated failed HMS logins | ATT&CK T1110
+Suricata: five HTTP 401 responses to one client within 30 seconds.
+Zeek: independently records five 401 responses on the same source/target pair.
+Generator submits seven deliberately invalid logins against the lab HMS.
+Limit: HTTP 401 is a proxy for login failure. An auth log integration is preferable
+for TLS/encrypted traffic and distinguishing login endpoints from other 401s.
+
+S3 | SID 9900103 | SMB-port precursor | ATT&CK T1021.002 candidate
+Suricata: three SYNs to TCP/445 in the clinical subnet within 30 seconds.
+Generator opens five TCP connections to a non-SMB stub on the lab clinical host.
+Limit: this does NOT prove SMB lateral movement. There is no SMB credential attack,
+share enumeration or new-peer baseline yet. Final implementation must inspect
+actual SMB sessions and novel internal peers. Confidence remains single-sensor.
+
+S4 | SID 9900104 | Bulk clinical transfer | ATT&CK T1048 candidate
+Suricata: more than 65,536 server-stream bytes from Z2 to Z4, one alert per 30 seconds.
+Zeek: corroborates a same-pair connection with resp_bytes above 65,536.
+Generator logs into the synthetic HMS and downloads a generated 218,922-byte export.
+Limit: a volume/zone policy candidate, not proof of patient-data theft. A legitimate
+backup can match. Protocol-specific DICOM/HL7 bulk transfers, allowed-peer exceptions
+and learned volume baselines remain future work.
+
+S5 | SID 9900105 | Unregistered IoMT address | ATT&CK T1200 candidate
+Suricata: reserved unregistered test address 10.10.30.99 contacting Z2, at most once
+per 30 seconds. Generator binds that exact secondary address before connecting.
+Limit: current draft uses one explicit rogue test IP. Dynamic IP/MAC inventory
+comparison and first-seen tracking are not implemented; T1200 is a scenario mapping,
+not proof that physical hardware was added.
+
+S6 | SID 9900106 | Clinical protocol policy violation | Policy
+Suricata: TCP/2575 payload containing MSH| from a peer other than 10.10.10.10.
+Generator sends framed synthetic HL7 ADT^A01 and receives a valid MLLP AA acknowledgement.
+Approved Z1 sender is excluded. Rule uses no_stream packet matching for this first
+draft because the short unrecognized HL7 stream was not matching reliably.
+Limit: an MSH token split across TCP segments can evade this draft. A stream-aware
+HL7 parser and DICOM peer policies are required before calling S6 complete.
+
+S7 | SID 9900107 | IoMT telemetry burst | Anomaly candidate
+Suricata: 20 matching telemetry/ payload packets within five seconds from the
+registered monitor to MQTT broker 10.10.20.30:1883. Generator publishes 40 QoS1
+messages; the normal control sends three spaced messages.
+Limit: fixed packet threshold, not a learned per-device baseline or reliable MQTT
+message count. Zeek MQTT logs are collected but do not yet independently corroborate
+this detector. Topic, destination and adaptive rate baselines remain future work.
+
+Risk and response
+Risk = 100*(0.30*T + 0.20*C + 0.25*A + 0.15*Z + 0.10*D), rounded half-up.
+C=0.5 for a single sensor; C=1.0 for implemented independent Zeek corroboration.
+A: Tier A=1.0, B=0.7, C=0.4; unregistered target=0 pending inventory enrichment.
+Z=1 for configured forbidden Z4-to-Z2 traffic or the mapped S5/S6 policy condition.
+D=1 for a target marked as a patient-data system in the asset register.
+S1-S7 threat factors: 0.5,0.7,0.7,0.9,0.6,0.6,0.6.
+The dashboard keeps original EVE evidence, scenario, ATT&CK mapping, factors and
+corroborating Zeek rows. Old incidents retain their recorded context.
+Tier A targets and Tier A sources cannot enter the approval workflow. Tier B
+decisions can be recorded with reasons. All response enforcement is disabled at
+this milestone; approvals are explicitly simulations, not firewall actions.
+
+Initial results (single smoke cycle, not formal evaluation)
+All seven draft candidates produced real sensor alerts. S1/S2/S4 were corroborated
+by Zeek. Normal HL7, MQTT and DICOM controls produced no additional alerts during
+the short control check. Do not report these as precision/recall/F1 measurements.
+Formal 30-repeat trials, eight-hour benign traffic, confidence intervals, risk-weight
+sensitivity and Suricata-only comparison from the proposal remain outstanding.
+
+Primary technical references
+https://docs.suricata.io/en/suricata-8.0.8/rules/thresholding.html
+https://docs.suricata.io/en/latest/rules/flow-keywords.html
+https://docs.zeek.org/en/master/install.html

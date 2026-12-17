@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My FYP IDPS Lab Explained</title><style>body{max-width:850px;margin:36px auto;padding:0 20px;font:17px/1.6 system-ui;color:#182638;background:#f4f7fa}header,section{background:white;padding:24px;margin:18px 0;border-radius:12px}header{background:#102e3b;color:white}h2{color:#116d68}code,pre{background:#edf2f7;padding:4px 7px;border-radius:5px}pre{padding:15px;overflow-x:auto}pre code{padding:0;background:transparent}h3{margin-top:24px}.note{background:#eaf5f3;padding:14px}</style></head><body>
+
+
+<header><h1>My FYP IDPS Lab Explained</h1><p>Project overview, VM layout, HMS login, dashboard access, and supervisor questions.</p></header>
+<p><strong>Choose your browser:</strong> <a href="#windows-access">Windows laptop</a> or <a href="#ubuntu-access">inside the Ubuntu VM</a>.</p>
+<section id="windows-access"><h2>Open from Windows: SSH connections</h2>
+<p class="note"><strong>Updated 17 December 2026.</strong> Use these three short commands. The browser addresses stay the same when you change Wi-Fi.</p>
+<ol><li>Open <strong>VirtualBox</strong> and start <strong>Ubuntu Server</strong>. Wait until Ubuntu has finished starting.</li><li>Open <strong>three Windows PowerShell windows or tabs</strong>.</li><li>Run one command in each terminal, as shown below. Then open its browser link.</li></ol>
+<h3>Terminal 1: IDPS dashboard</h3>
+<pre><code>ssh -N -L 5000:127.0.0.1:5000 fyp-vm</code></pre>
+<p><strong>Open:</strong> <a href="http://127.0.0.1:5000/">http://127.0.0.1:5000/</a><br><strong>Login:</strong> no separate dashboard username or password form. Your SSH connection provides access. Use the <strong>Lab</strong> tab for the HMS and Orthanc links.</p>
+<h3>Terminal 2: Hospital Management System (HMS)</h3>
+<pre><code>ssh -N -L 8081:10.10.20.10:8080 fyp-vm</code></pre>
+<p><strong>Open:</strong> <a href="http://127.0.0.1:8081/login">http://127.0.0.1:8081/login</a><br><strong>Login:</strong> enter the username and password in <a href="#lab-login">Lab login credentials</a>, then click <strong>Sign in</strong>.</p>
+<h3>Terminal 3: Orthanc PACS</h3>
+<pre><code>ssh -N -L 8043:10.10.20.20:8042 fyp-vm</code></pre>
+<p><strong>Open:</strong> <a href="http://127.0.0.1:8043/">http://127.0.0.1:8043/</a><br><strong>Login:</strong> when the browser asks you to sign in, enter the same <a href="#lab-login">lab username and password</a>.</p>
+<p class="note"><strong>A blank terminal is normal.</strong> After a command connects, it waits quietly while forwarding traffic. Keep all three terminals open. Press <strong>Ctrl+C</strong> in a terminal to stop that connection. Closing it stops access to that service; it does not shut down Ubuntu.</p>
+<h3>If you only want an Ubuntu terminal</h3>
+<p>Open another Windows PowerShell terminal and run:</p>
+<pre><code>ssh fyp-vm</code></pre>
+<p>This opens the Ubuntu command line. For the project folder, run <code>cd ~/fyp-idps</code>. Type <code>exit</code> to leave that SSH session. Use the three commands above when you want browser access.</p>
+<h3>Quick fixes</h3>
+<ul><li><strong>The pages already work:</strong> the tunnels are already running. You do not need another copy of the commands.</li><li><strong>Address already in use:</strong> an old tunnel or another program is using that Windows port. Use the existing connection if its page works. Otherwise close the old tunnel terminal before reconnecting. Do not start the combined all-services command alongside these separate commands.</li><li><strong>Connection refused:</strong> check that the matching SSH terminal is still open, then refresh the correct browser link.</li><li><strong>SSH times out:</strong> confirm that Ubuntu is running and responding. Wait for it to finish booting before trying again.</li><li><strong>Orthanc opens port 8042:</strong> refresh the dashboard to load its corrected link, or open <a href="http://127.0.0.1:8043/">http://127.0.0.1:8043/</a> directly.</li></ul>
+<details><summary>Why do the port numbers differ?</summary><p>Windows uses dashboard port <strong>5000</strong>, HMS port <strong>8081</strong> and Orthanc port <strong>8043</strong>. The SSH tunnels forward them to the services inside Ubuntu. Orthanc still uses <strong>8042 inside the lab</strong>; use <strong>8043 in your Windows browser</strong>. The existing <code>fyp-vm</code> alias reaches Ubuntu through <code>127.0.0.1:2222</code>, so the commands do not depend on your Wi-Fi address.</p></details>
+</section>
+<section id="ubuntu-access"><h2>Open inside the Ubuntu VM</h2>
+<p>Start Ubuntu Server in VirtualBox and open <strong>Firefox inside Ubuntu</strong>. Open these direct addresses. You do not need SSH commands for this method.</p>
+<ul><li><strong>Dashboard:</strong> <a href="http://127.0.0.1:5000/">http://127.0.0.1:5000/</a></li><li><strong>HMS:</strong> <a href="http://10.10.20.10:8080/login">http://10.10.20.10:8080/login</a></li><li><strong>Orthanc:</strong> <a href="http://10.10.20.20:8042/">http://10.10.20.20:8042/</a></li></ul>
+<p>Use the existing <a href="#lab-login">lab username and password</a> for HMS and Orthanc. The dashboard has no separate login form.</p>
+<p class="note"><strong>Opening services from the dashboard:</strong> refresh an old dashboard tab with <strong>Ctrl+Shift+R</strong>, open <strong>Lab</strong> and set <strong>Where is this browser running?</strong> to <strong>Inside the Ubuntu VM</strong>. The HMS and Orthanc links will then use the direct addresses above. The dashboard normally selects this mode for a Linux browser.</p>
+<p><strong>Why localhost failed:</strong> <code>127.0.0.1</code> means the computer running the browser. Ports <code>8081</code> and <code>8043</code> belong to the tunnels on Windows. Inside Ubuntu, HMS and Orthanc run at the separate <code>10.10.20.10</code> and <code>10.10.20.20</code> lab addresses.</p>
+</section>
+
+
+<section><h2>Project in simple terms</h2><p>I prepared an isolated hospital-style network lab to develop and test a security monitoring prototype. It uses synthetic data. It is an academic prototype, not a complete production hospital system.</p><p>The HMS is a basic web application for synthetic patient registration, appointments, and encounter notes. PostgreSQL stores its records inside Ubuntu in the VirtualBox VM.</p></section>
+
+
+<section><h2>Where the project is stored</h2><p>The VM stores the project under <code>/home/vboxuser/fyp-idps/</code>. HMS source: <code>lab/hms.py</code>; dashboard: <code>app/operational.py</code> and <code>app/dashboard.html</code>; draft Suricata rules: <code>lab/local.rules</code>; event collector: <code>lab/collector.py</code>; test data and logs: <code>data/</code>.</p><p>According to the setup recorded for this project, the HMS code was written for the project and installed in the VM; a third-party HMS repository was not cloned. PostgreSQL, Orthanc, Suricata, and Zeek are installed software tools. Zeek's official Docker image was downloaded. Inspect files and history: <code>ssh fyp-vm</code>, <code>cd ~/fyp-idps</code>, <code>git log --oneline</code>.</p></section>
+
+
+<section><h2>Lab components</h2><p>Five Linux network namespaces represent clinical workstations, clinical systems, simulated medical devices, admin/guest, and security management. They are lightweight virtual networks inside Ubuntu, not five physical computers. The lab router has no default external route or NAT.</p><p>Orthanc is the test PACS. Mosquitto is the MQTT broker for simulated device messages. Suricata checks traffic against rules; Zeek records network and protocol activity. A collector stores events, and the dashboard shows assets, incidents, evidence, risk scores, and audit history.</p></section>
+
+
+<section id="lab-login"><h2>Lab login credentials</h2><p>These credentials are for the synthetic HMS and the Orthanc test service:</p><p><b>Username:</b> <code>admin</code><br><b>Password:</b> <code>admin</code></p><p>The dashboard has no separate username/password form. SSH key authentication protects its tunnel. These are lab-only credentials; do not reuse them elsewhere.</p></section>
+
+
+
+
+
+<section><h2>What has been observed and what remains</h2><p>The dashboard, HMS, PACS, MQTT broker, sensors, and collector were observed running. HMS health reported synthetic-only data. Suricata logs contained SMB-port connection and large synthetic-transfer alerts.</p><p>Seven rules are draft candidates. SMB-port activity does not prove lateral movement; a transfer threshold does not prove data theft. Other scenarios require controlled testing and tuning. Automatic blocking is disabled; dashboard decisions do not change firewall rules. The lab is not ready for a real hospital.</p></section>
+
+
+<section><h2>Supervisor questions</h2><p><b>What did you build?</b> An isolated five-zone Ubuntu lab, a basic synthetic HMS, PACS and MQTT test services, Suricata/Zeek sensors, collector, and dashboard.</p><p><b>Why synthetic data?</b> To avoid real patient information during development and testing.</p><p><b>Are all detections verified?</b> No. SMB-port and bulk-transfer alerts were observed; other draft rules need controlled tests and tuning.</p><p><b>Is prevention complete?</b> No. The dashboard records operator decisions, but automatic blocking is disabled.</p><p><b>Is this production-ready?</b> No. It is an academic prototype using synthetic data in an isolated lab.</p></section></body></html>

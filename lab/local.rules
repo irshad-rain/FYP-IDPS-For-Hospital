@@ -1,0 +1,8 @@
+# Local lab draft v0.2: detection-only. See detection-rules.md for semantics and limits.
+alert tcp 10.10.0.0/16 any -> 10.10.20.0/24 any (msg:"FYP S1 service discovery SYN burst"; flags:S; flow:stateless; threshold:type both,track by_src,count 12,seconds 10; classtype:attempted-recon; sid:9900101; rev:1;)
+alert http 10.10.20.10 8080 -> 10.10.0.0/16 any (msg:"FYP S2 repeated failed HMS login"; flow:established,to_client; http.stat_code; content:"401"; threshold:type both,track by_dst,count 5,seconds 30; classtype:attempted-admin; sid:9900102; rev:1;)
+alert tcp 10.10.0.0/16 any -> 10.10.20.0/24 445 (msg:"FYP S3 repeated SMB-port connections candidate"; flags:S; flow:stateless; threshold:type both,track by_src,count 3,seconds 30; classtype:attempted-recon; sid:9900103; rev:1;)
+alert tcp 10.10.20.0/24 any -> 10.10.40.0/24 any (msg:"FYP S4 bulk clinical transfer to unapproved zone candidate"; flow:established,to_client; stream_size:server,>,65536; threshold:type limit,track by_dst,count 1,seconds 30; classtype:policy-violation; sid:9900104; rev:1;)
+alert ip 10.10.30.99 any -> 10.10.20.0/24 any (msg:"FYP S5 unregistered IoMT lab address"; threshold:type limit,track by_src,count 1,seconds 30; classtype:policy-violation; sid:9900105; rev:1;)
+alert tcp !10.10.10.10 any -> 10.10.20.10 2575 (msg:"FYP S6 HL7 from unapproved peer"; flow:established,to_server,no_stream; content:"MSH|7c|"; threshold:type limit,track by_src,count 1,seconds 30; classtype:policy-violation; sid:9900106; rev:1;)
+alert tcp 10.10.30.10 any -> 10.10.20.30 1883 (msg:"FYP S7 MQTT telemetry burst candidate"; flow:established,to_server; content:"telemetry/"; threshold:type both,track by_src,count 20,seconds 5; classtype:policy-violation; sid:9900107; rev:1;)
