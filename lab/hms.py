@@ -7,9 +7,9 @@ from werkzeug.security import generate_password_hash,check_password_hash
 ROOT=Path('/home/vboxuser/fyp-idps'); DATA=ROOT/'data'; DATA.mkdir(exist_ok=True)
 cred=DATA/'hms-credentials.json'
 if not cred.exists():
- cred.write_text(json.dumps({'username':'labclinician','password':secrets.token_urlsafe(16),'session_secret':secrets.token_hex(32)}));cred.chmod(0o600)
+ cred.write_text(json.dumps({'username':'admin','password':'admin','session_secret':secrets.token_hex(32)}));cred.chmod(0o600)
 C=json.loads(cred.read_text()); PW=generate_password_hash(C['password'])
-app=Flask(__name__);app.secret_key=C['session_secret'];app.config.update(SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE='Strict')
+app=Flask(__name__);app.secret_key=C['session_secret'];app.config.update(SESSION_COOKIE_NAME='hms_session',SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE='Strict')
 def q(sql,args=()):
  with psycopg2.connect(dbname='fyp_idps',user='vboxuser',host='/var/run/postgresql') as c:
   with c.cursor(cursor_factory=RealDictCursor) as cur:

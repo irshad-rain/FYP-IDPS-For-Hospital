@@ -5,21 +5,31 @@ A working initial hospital lab, a first detection-rule draft mapped to S1-S7, an
 an interactive dashboard receiving real sensor alerts. This meets the requested
 development milestone, not the entire six-month proposal or formal evaluation.
 
-OPEN THE APPLICATIONS
-Dashboard: http://127.0.0.1:5000/
-Hospital Management System: http://127.0.0.1:8081/
-Orthanc PACS: http://127.0.0.1:8042/
-In the dashboard, open Lab and click Show lab login for the HMS/PACS credentials.
-Keep the Ubuntu VM running and the two FYP SSH tunnel terminal tabs open.
+OPEN THE APPLICATIONS - access instructions updated 18 December 2026
+Development HMS and Orthanc login: username admin, password admin.
+The dashboard has no separate login form.
 
-IF RECONNECTING AFTER CLOSING WINDOWS TERMINAL
-Run this in Windows PowerShell and keep it open:
-  ssh -N -L 5000:127.0.0.1:5000 -L 8081:10.10.20.10:8080 -L 8042:10.10.20.20:8042 fyp-vm
-If a port is already in use, use the existing tunnel instead of opening duplicates.
-For a normal interactive Ubuntu shell:
-  ssh fyp-vm
-VM services are enabled at boot. A full VM reboot has not been used as a verification
-step; service restart and database persistence were checked separately.
+FROM A WINDOWS BROWSER
+Dashboard: http://127.0.0.1:5000/
+Hospital Management System: http://127.0.0.1:8081/login
+Orthanc PACS: http://127.0.0.1:8043/
+Start Ubuntu and keep one Windows PowerShell terminal open per command:
+  ssh -N -L 5000:127.0.0.1:5000 fyp-vm
+  ssh -N -L 8081:10.10.20.10:8080 fyp-vm
+  ssh -N -L 8043:10.10.20.20:8042 fyp-vm
+A blank terminal is normal. Do not start duplicates if the pages already work.
+
+FROM FIREFOX INSIDE UBUNTU
+Dashboard: http://127.0.0.1:5000/
+Hospital Management System: http://10.10.20.10:8080/login
+Orthanc PACS: http://10.10.20.20:8042/
+No SSH tunnels are needed inside the VM.
+
+In the dashboard's Lab page, select where the browser is running. Refresh an
+older tab with Ctrl+Shift+R to load updated service links. Show lab login displays
+the current credentials. A normal Ubuntu shell from Windows is: ssh fyp-vm
+VM services are enabled at boot. Runtime state and saved smoke reports must be
+verified separately from the presence of source code in this repository.
 
 SUGGESTED 8-MINUTE DEMONSTRATION
 1. Dashboard -> Lab. Show the running services and live collector freshness.
@@ -56,8 +66,9 @@ USEFUL STATUS COMMANDS
   journalctl -u fyp-dashboard -u fyp-collector -n 30 --no-pager
   ip netns list
   docker ps --filter name=fyp-zeek
-If the laptop changes Wi-Fi or the VM address changes, update HostName under
-Host fyp-vm in C:\Users\Irsad\.ssh\config. Current VM address: 192.168.1.64.
+The fyp-vm alias uses HostName 127.0.0.1 and Port 2222 through VirtualBox NAT.
+Switching Wi-Fi does not require changing that HostName. Keep the existing SSH
+user, identity file and trusted host-key settings.
 
 WHAT THE EVIDENCE SHOWS
 - Synthetic patient registration, appointment booking, encounter saving and FHIR

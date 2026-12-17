@@ -1,33 +1,87 @@
-﻿# Clinical IDPS — supervisor milestone
+# IDPS for Hospital Management System
 
-A working local hospital lab, seven first-draft Suricata candidates, live Zeek/Suricata collection, PostgreSQL storage and an operational dashboard.
+Final Year Project: a hospital-style security monitoring prototype with synthetic clinical workflows, Suricata alerts, Zeek evidence, PostgreSQL storage and a Flask dashboard.
 
-Read `docs/FYP-MEETING-GUIDE.txt` first. Architecture, exact detector limitations and the development plan are in `docs/`. The current smoke-test reports are local under `data/reports/` (excluded from Git).
+The source comes from the Ubuntu VM at `/home/vboxuser/fyp-idps`. Read `docs/FYP-MEETING-GUIDE.txt` for the supervisor demonstration, `docs/ARCHITECTURE-AND-PLAN.txt` for the lab design and `docs/DETECTION-RULES-DRAFT.txt` for detector boundaries. The browser guide is `docs/FYP_Project_Explained.html`.
 
-## Access
+## Development login
 
-From Windows, keep an SSH tunnel running:
+For the isolated synthetic development lab, both **HMS and Orthanc** use:
+
+- Username: `admin`
+- Password: `admin`
+
+The dashboard has no separate login form; access from Windows uses the SSH tunnel. Its **Lab → Show lab login** button reads the current shared lab credentials.
+
+On first start, `lab/hms.py` creates `data/hms-credentials.json` with these development defaults and a random session secret. An existing credentials file is preserved. `lab/install.py` uses that file to configure Orthanc. Live credential files, generated Orthanc configuration, session keys, backups and lab data are excluded from Git.
+
+The HMS uses its own `hms_session` cookie, so visiting the dashboard does not overwrite its login session.
+
+## Browser addresses
+
+Choose the column for the computer running your browser:
+
+| Service | Windows browser, with SSH tunnel | Browser inside Ubuntu VM |
+|---|---|---|
+| Dashboard | http://127.0.0.1:5000/ | http://127.0.0.1:5000/ |
+| HMS | http://127.0.0.1:8081/login | http://10.10.20.10:8080/login |
+| Orthanc PACS | http://127.0.0.1:8043/ | http://10.10.20.20:8042/ |
+
+The dashboard's **Lab** page has a **Where is this browser running?** selector. It initially chooses Ubuntu VM links for a Linux browser and Windows links otherwise; select the correct location if the default does not match your setup. Refresh an older dashboard tab with **Ctrl+Shift+R** after updating the source.
+
+### From Windows
+
+Start **Ubuntu Server** in VirtualBox and wait for Ubuntu to boot. The existing `fyp-vm` SSH alias connects through VirtualBox NAT at `127.0.0.1:2222` to Ubuntu SSH port 22. Keep the existing SSH user, key and trusted host-key settings. This connection does not depend on the Wi-Fi address.
+
+Run one command in each of three Windows PowerShell terminals and keep them open.
+
+Dashboard:
 
 ```powershell
-ssh -N -L 5000:127.0.0.1:5000 -L 8081:10.10.20.10:8080 -L 8042:10.10.20.20:8042 fyp-vm
+ssh -N -L 5000:127.0.0.1:5000 fyp-vm
 ```
 
-- IDPS dashboard: http://127.0.0.1:5000/
-- HMS: http://127.0.0.1:8081/
-- PACS: http://127.0.0.1:8042/
+HMS:
 
-Dashboard → Lab → Show lab login provides the generated HMS/PACS login.
+```powershell
+ssh -N -L 8081:10.10.20.10:8080 fyp-vm
+```
 
-Services are managed by systemd (`fyp-network`, `fyp-dashboard`, `fyp-hms`, `fyp-clinical`, `fyp-suricata`, `fyp-zeek`, `fyp-collector`, `fyp-mqtt`, `fyp-pacs`, and constrained `fyp-runner-z*` services).
+Orthanc:
+
+```powershell
+ssh -N -L 8043:10.10.20.20:8042 fyp-vm
+```
+
+A blank terminal after connecting is normal. Press Ctrl+C or close that terminal to stop its tunnel. If the page already works, use the existing tunnel instead of opening a duplicate. Orthanc's internal port remains 8042; its Windows browser port is 8043 because VirtualBox already reserves Windows port 8042.
+
+### Inside Ubuntu
+
+Open Firefox inside the VM and use the addresses in the Ubuntu column above. No SSH tunnels are required. For a separate Ubuntu command-line session from Windows, use `ssh fyp-vm`, then `cd ~/fyp-idps`.
+
+## Running implementation
+
+- `app/operational.py`: active dashboard API and PostgreSQL decision/audit storage.
+- `app/dashboard.html`: incident, asset, lab, audit and status interface.
+- `app/lab_engine.py`: active clinical-context risk enrichment.
+- `app/lab_routes.py`: lab status, credential display and constrained scenario controls.
+- `lab/hms.py`: minimal synthetic patient, appointment and encounter workflows.
+- `lab/collector.py`: sensor-event ingestion and selected Zeek corroboration.
+- `lab/local.rules`: active draft Suricata candidates.
+- `lab/network.sh` and `lab/install.py`: namespace and service deployment for this VM.
+
+`app/app.py` retains the seed inventory and historical scaffold. The earlier `config/suricata/local.rules` is archival and must not be deployed.
+
+Services are managed by systemd: `fyp-network`, `fyp-dashboard`, `fyp-hms`, `fyp-clinical`, `fyp-suricata`, `fyp-zeek`, `fyp-collector`, `fyp-mqtt`, `fyp-pacs` and constrained `fyp-runner-z*` services.
 
 ## Implementation boundaries
 
-The HMS is a minimal synthetic workflow prototype. Five Linux network namespaces plus a router isolate lab traffic; they share the VM's filesystem. Sensors observe the central clinical link. Inter-zone traffic is in observation mode; there is no route to the outside network. All demonstrations use fixed lab targets and synthetic data.
+Five Linux network namespaces plus a router represent the hospital zones inside one VM; they share its kernel and filesystem. Sensors observe the central clinical link. Inter-zone traffic is in observation mode and the lab router has no external route. All demonstrations use fixed lab targets and synthetic data.
 
-S1/S2/S4 have implemented Zeek corroboration. S3 is a port-level precursor, S4 a volume-policy candidate, S5 a reserved unknown-address case and S7 a fixed-rate threshold. See the rule draft for the exact conditions and limits. Recorded response approvals do not execute firewall changes. Full proposal evaluation and advanced detectors remain future work.
+S1/S2/S4 have separately implemented Zeek corroboration, which is not statistical independence or proof of malicious activity. S3 is a port-level precursor, S4 a volume-policy candidate, S5 a reserved unknown-address case and S7 a fixed-rate threshold. Stream-aware clinical-protocol detection, broader visibility, stronger application security and formal evaluation remain work in progress.
 
-`app/app.py` is retained for the seed inventory and original historical scaffold; the running application is `app/operational.py`. Active sensor rules are `lab/local.rules`; the earlier unvalidated `config/suricata/local.rules` is archival and must not be deployed.
+Recorded response approvals are simulations and do not execute firewall changes. Saved smoke reports under `data/reports/` are local evidence, not formal precision/recall measurements or proof of clinical safety.
 
-## Reproduction
+## Reproduction assumptions
 
-The deployment code assumes the existing Ubuntu dependencies, a PostgreSQL `fyp_idps` database owned by `vboxuser`, the Zeek Docker image and the `/home/vboxuser/fyp-idps` path. `lab/install.py` installs the namespace and systemd configuration. This is a snapshot of this VM's local deployment, not a portable one-command installer for arbitrary machines. Credentials, logs and runtime data are intentionally excluded from source exports.
+The deployment assumes existing Ubuntu dependencies, a PostgreSQL `fyp_idps` database owned by `vboxuser`, the Zeek Docker image and the `/home/vboxuser/fyp-idps` path. `lab/install.py` installs the namespace and systemd configuration. This repository is a snapshot of that VM deployment; it is not a portable one-command installer for arbitrary machines. Runtime data and installed package state are not included.

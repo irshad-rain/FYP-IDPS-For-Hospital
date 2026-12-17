@@ -3,3 +3,7 @@ app/session.key
 *.pyc
 data/
 lab/orthanc.json
+.backups/
+.venv/
+.env
+*.credential-update
