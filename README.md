@@ -4,6 +4,12 @@ Final Year Project: a hospital-style security monitoring prototype with syntheti
 
 The source comes from the Ubuntu VM at `/home/vboxuser/fyp-idps`. Read `docs/FYP-MEETING-GUIDE.txt` for the supervisor demonstration, `docs/ARCHITECTURE-AND-PLAN.txt` for the lab design and `docs/DETECTION-RULES-DRAFT.txt` for detector boundaries. The browser guide is `docs/FYP_Project_Explained.html`.
 
+## Academic documents and project tracking
+
+The [academic document index](docs/academic/README.md) contains the refined proposal, the broader literature review and matrix, and the detailed review and separate summary of five selected papers.
+
+Work is tracked in the [GitHub project board](https://github.com/users/irshad-rain/projects/2/views/1) and [repository issues](https://github.com/irshad-rain/FYP-IDPS-For-Hospital/issues). Completed authentication work does not imply that tiered network enforcement or formal detection evaluation is complete; the response remains a simulation.
+
 ## Development login
 
 For the isolated synthetic development lab, the initial **dashboard administrator**, HMS and Orthanc use:
